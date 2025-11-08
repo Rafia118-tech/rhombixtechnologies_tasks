@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sleek Dark To-Do List</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the Dark Theme */
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Dark Blue/Purple Background to match the image */
+            background-color: #1a1a2e; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            width: 100%;
+            max-width: 400px; /* Reduced max-width for compact feel */
+            /* Dark card background */
+            background-color: #2e3048; 
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); /* Stronger shadow for depth */
+        }
+        .header-card {
+            background-color: #3f425c; /* Slightly lighter background for the header */
+            padding: 1.5rem;
+            border-radius: 1.5rem 1.5rem 0 0;
+            margin-bottom: 1.5rem;
+        }
+        .task-item {
+            transition: all 0.2s ease;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            background-color: #3f425c; /* Item background */
+            border: 1px solid #4a4d65;
+        }
+        .task-item:hover {
+            background-color: #4a4d65;
+        }
+        .completed {
+             opacity: 0.6;
+        }
+        .completed .task-text {
+            text-decoration: line-through;
+            color: #b3b7c8; /* Lighter gray for completed text */
+        }
+        .edit-input {
+            appearance: none;
+            outline: none;
+            border: none;
+            background: transparent;
+            width: 100%;
+            line-height: 1.5rem;
+            color: #ffffff;
+        }
+        /* Custom focus ring for input and buttons */
+        .input-focus {
+            transition: border-color 0.3s;
+            border: 2px solid #3f425c;
+        }
+        .input-focus:focus {
+            border-color: #4CAF50; /* Green focus highlight */
+        }
+        .progress-bar-container {
+            height: 8px;
+            background-color: #555874;
+            border-radius: 4px;
+        }
+        .progress-bar {
+            height: 100%;
+            background-color: #4CAF50; /* Green progress color */
+            border-radius: 4px;
+            transition: width 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container rounded-3xl p-6">
+    <!-- Header/Progress Card -->
+    <div class="header-card text-white mb-6">
+        <div class="flex justify-between items-start mb-4">
+            <div>
+                <h1 class="text-3xl font-extrabold mb-1">To-do Done</h1>
+                <p class="text-sm text-gray-400">Keep it up!</p>
+            </div>
+            <!-- Progress Circle -->
+            <div id="progress-circle" class="w-16 h-16 flex items-center justify-center rounded-full bg-blue-600 text-xl font-bold">
+                0/3
+            </div>
+        </div>
+        
+        <!-- Progress Bar -->
+        <div class="progress-bar-container">
+            <div id="progress-bar" class="progress-bar" style="width: 0%;"></div>
+        </div>
+    </div>
+
+    <!-- Task Input Form -->
+    <div class="flex space-x-3 mb-6 items-center">
+        <input
+            type="text"
+            id="new-task-input"
+            placeholder="Write your task"
+            class="flex-grow p-3 text-white bg-[#3f425c] rounded-xl input-focus border-transparent focus:ring-0 shadow-inner"
+            autocomplete="off"
+            aria-label="New task description"
+        />
+        <button
+            id="add-task-btn"
+            class="bg-blue-600 hover:bg-blue-700 text-white font-bold h-10 w-10 flex items-center justify-center rounded-full transition duration-200 ease-in-out shadow-md disabled:opacity-50"
+            disabled
+            aria-label="Add Task"
+        >
+            <span class="text-3xl leading-none">+</span>
+        </button>
+    </div>
+
+    <!-- To-Do List Container -->
+    <div id="task-list" class="space-y-4">
+        <!-- Tasks will be injected here -->
+        <div id="loading-indicator" class="text-center p-6 text-gray-400">
+            No tasks yet. Add your first one!
+        </div>
+    </div>
+</div>
+
+<!-- Local Storage Script -->
+<script>
+    // Global array to hold tasks
+    let tasks = [];
+    const STORAGE_KEY = 'localTaskManagerTasks';
+
+    // --- Local Storage Functions ---
+
+    /**
+     * Loads tasks from browser's localStorage.
+     */
+    function loadTasksFromStorage() {
+        try {
+            const storedTasks = localStorage.getItem(STORAGE_KEY);
+            if (storedTasks) {
+                tasks = JSON.parse(storedTasks);
+            }
+        } catch (e) {
+            console.error("Error loading from localStorage:", e);
+            tasks = [];
+        }
+    }
+
+    /**
+     * Saves the current tasks array to browser's localStorage.
+     */
+    function saveTasksToStorage() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+        } catch (e) {
+            console.error("Error saving to localStorage:", e);
+        }
+    }
+
+    // --- Progress Tracking ---
+    
+    /**
+     * Updates the progress bar and circle display.
+     */
+    function updateProgress() {
+        const totalTasks = tasks.length;
+        const completedTasks = tasks.filter(t => t.completed).length;
+
+        const progressBar = document.getElementById('progress-bar');
+        const progressCircle = document.getElementById('progress-circle');
+
+        if (totalTasks === 0) {
+            progressBar.style.width = '0%';
+            progressCircle.textContent = '0/0';
+            return;
+        }
+
+        const percentage = Math.round((completedTasks / totalTasks) * 100);
+        
+        progressBar.style.width = `${percentage}%`;
+        progressCircle.textContent = `${completedTasks}/${totalTasks}`;
+        
+        // Change circle color based on progress (optional, but nice touch)
+        if (percentage === 100) {
+            progressCircle.classList.remove('bg-blue-600');
+            progressCircle.classList.add('bg-green-500');
+        } else {
+            progressCircle.classList.remove('bg-green-500');
+            progressCircle.classList.add('bg-blue-600');
+        }
+    }
+
+
+    // --- CRUD Operations (Local) ---
+
+    /**
+     * Adds a new task to the local array and saves to storage.
+     * @param {string} text The task description.
+     */
+    function addTask(text) {
+        if (!text.trim()) return;
+
+        const newId = Date.now().toString() + Math.random().toString(16).slice(2);
+        
+        tasks.push({
+            id: newId,
+            text: text.trim(),
+            completed: false,
+            createdAt: Date.now()
+        });
+
+        saveTasksToStorage();
+        renderTasks(tasks);
+        document.getElementById('new-task-input').value = ''; 
+    }
+
+    /**
+     * Toggles the completion status of a task.
+     * @param {string} taskId The ID of the task to update.
+     * @param {boolean} currentStatus The current completion status.
+     */
+    function toggleTaskCompletion(taskId, currentStatus) {
+        const taskIndex = tasks.findIndex(t => t.id === taskId);
+        if (taskIndex !== -1) {
+            tasks[taskIndex].completed = !currentStatus;
+            saveTasksToStorage();
+            renderTasks(tasks); 
+            updateProgress(); // Update progress on status change
+        }
+    }
+
+    /**
+     * Updates the text of an existing task.
+     * @param {string} taskId The ID of the task to update.
+     * @param {string} newText The new task description.
+     */
+    function updateTaskText(taskId, newText) {
+        if (!newText.trim()) return; 
+
+        const taskIndex = tasks.findIndex(t => t.id === taskId);
+        if (taskIndex !== -1) {
+            tasks[taskIndex].text = newText.trim();
+            saveTasksToStorage();
+        }
+    }
+
+    /**
+     * Deletes a task from the local array and saves to storage.
+     * @param {string} taskId The ID of the task to delete.
+     */
+    function deleteTask(taskId) {
+        tasks = tasks.filter(t => t.id !== taskId);
+        saveTasksToStorage();
+        renderTasks(tasks); 
+        updateProgress(); // Update progress on deletion
+    }
+
+    // --- UI Rendering and Initialization ---
+
+    /**
+     * Renders the list of tasks to the DOM.
+     * @param {Array<Object>} tasks Array of task objects.
+     */
+    function renderTasks(tasksToRender) {
+        const listElement = document.getElementById('task-list');
+        listElement.innerHTML = ''; 
+
+        if (tasksToRender.length === 0) {
+            listElement.innerHTML = `
+                <div class="text-center p-6 text-gray-400 italic rounded-xl border border-[#4a4d65]">
+                    Looks like you're all caught up!
+                </div>
+            `;
+        }
+
+        tasksToRender.sort((a, b) => a.createdAt - b.createdAt);
+
+        tasksToRender.forEach(task => {
+            // Task Container
+            const taskItem = document.createElement('div');
+            taskItem.id = `task-${task.id}`;
+            taskItem.className = `task-item flex items-center justify-between shadow-lg ${task.completed ? 'completed' : ''}`;
+
+            // Checkbox and Text Container
+            const leftSection = document.createElement('div');
+            leftSection.className = 'flex items-center flex-grow min-w-0';
+            leftSection.innerHTML = `
+                <!-- Custom Radio/Checkbox Circle -->
+                <div id="check-radio-${task.id}" class="w-6 h-6 rounded-full border-2 cursor-pointer flex-shrink-0 flex items-center justify-center 
+                    ${task.completed ? 'border-green-500 bg-green-500' : 'border-gray-500 hover:border-blue-400'}">
+                    <svg class="w-4 h-4 text-white ${task.completed ? 'block' : 'hidden'}" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                </div>
+                
+                <span id="text-display-${task.id}" class="task-text ml-4 text-base text-gray-200 break-words flex-grow min-w-0">${task.text}</span>
+                <input type="text" id="text-edit-${task.id}" value="${task.text}" class="edit-input ml-4 text-base break-words hidden px-2 input-focus rounded-lg">
+            `;
+
+            // Action Buttons
+            const rightSection = document.createElement('div');
+            rightSection.className = 'flex items-center space-x-1 ml-4 flex-shrink-0';
+            rightSection.innerHTML = `
+                <button id="edit-btn-${task.id}" class="text-gray-400 hover:text-yellow-400 p-2 rounded-full transition duration-150 ease-in-out" aria-label="Edit task">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.232z"></path></svg>
+                </button>
+                <button id="save-btn-${task.id}" class="text-white bg-green-500 hover:bg-green-600 p-2 rounded-full transition duration-150 ease-in-out hidden shadow-md" aria-label="Save changes">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                </button>
+                <button id="delete-btn-${task.id}" class="text-gray-400 hover:text-red-500 p-2 rounded-full transition duration-150 ease-in-out" aria-label="Delete task">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                </button>
+            `;
+
+            taskItem.appendChild(leftSection);
+            taskItem.appendChild(rightSection);
+            listElement.appendChild(taskItem);
+
+            // Attach Event Listeners
+            const customRadio = document.getElementById(`check-radio-${task.id}`);
+            // Use a click listener on the custom radio element to toggle completion
+            customRadio.addEventListener('click', () => toggleTaskCompletion(task.id, task.completed));
+
+
+            const editBtn = document.getElementById(`edit-btn-${task.id}`);
+            const saveBtn = document.getElementById(`save-btn-${task.id}`);
+            const textDisplay = document.getElementById(`text-display-${task.id}`);
+            const textEdit = document.getElementById(`text-edit-${task.id}`);
+
+            const toggleEditMode = (isEditing) => {
+                textDisplay.classList.toggle('hidden', isEditing);
+                textEdit.classList.toggle('hidden', !isEditing);
+                editBtn.classList.toggle('hidden', isEditing);
+                saveBtn.classList.toggle('hidden', !isEditing);
+                customRadio.classList.toggle('hidden', isEditing);
+                
+                if (isEditing) {
+                    textEdit.focus();
+                }
+            };
+
+            // Edit Button Click
+            editBtn.addEventListener('click', () => toggleEditMode(true));
+
+            // Save Button Click or Enter Key on Edit Input
+            const saveChanges = () => {
+                const newText = textEdit.value;
+                if (newText.trim().length > 0 && newText.trim() !== task.text) {
+                    updateTaskText(task.id, newText);
+                }
+                toggleEditMode(false);
+                // Re-render display text if it was updated
+                textDisplay.textContent = newText.trim();
+            };
+
+            saveBtn.addEventListener('click', saveChanges);
+            textEdit.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    saveChanges();
+                }
+            });
+
+            // Delete Button Click
+            const deleteBtn = document.getElementById(`delete-btn-${task.id}`);
+            deleteBtn.addEventListener('click', () => {
+                deleteTask(task.id);
+            });
+        });
+        
+        // Ensure progress is updated after rendering the list
+        updateProgress();
+    }
+
+    /**
+     * Initializes the local storage application.
+     */
+    function initializeLocalApp() {
+        // 1. Load data from storage
+        loadTasksFromStorage();
+        
+        // 2. Render tasks
+        renderTasks(tasks);
+        
+        // 3. Update status and enable controls
+        document.getElementById('auth-status').innerHTML = '<span class="font-medium text-green-500">Local Mode.</span> Data persists in browser.';
+        document.getElementById('add-task-btn').disabled = false;
+        
+        // 4. Update initial progress
+        updateProgress();
+    }
+
+    // --- Initial Event Handlers ---
+
+    // Add task on button click
+    document.getElementById('add-task-btn').addEventListener('click', () => {
+        const input = document.getElementById('new-task-input');
+        const text = input.value.trim();
+        if (text) {
+            addTask(text);
+        }
+    });
+
+    // Add task on Enter key press in input field
+    document.getElementById('new-task-input').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            const btn = document.getElementById('add-task-btn');
+            if (!btn.disabled) {
+                btn.click();
+            }
+        }
+    });
+
+    // Enable/disable Add button based on input content
+    document.getElementById('new-task-input').addEventListener('input', (e) => {
+        const btn = document.getElementById('add-task-btn');
+        btn.disabled = e.target.value.trim().length === 0;
+    });
+    
+    // Start the application after the window loads
+    // FIX: Replaced window.onload with a DOMContentLoaded listener
+    // This ensures the DOM is fully loaded before trying to access elements like 'auth-status'
+    document.addEventListener('DOMContentLoaded', initializeLocalApp);
+
+</script>
+
+</body>
+</html>
